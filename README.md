@@ -1,6 +1,23 @@
-# Why-Agent: a decision avatar that explains why
+# Why-Agent: a decision agent that explains why
 
-Open Agent Hackathon 2026, track 02 "The Agent That Can Explain Why". Team MENfigiTAL.
+**Auditable, human-in-the-loop decisions for AI agents.** Why-Agent takes a
+question with options and returns not just an action, but the full trace
+behind it: which rules applied, what evidence was used (with sources and
+dates), how every alternative scored, how independent reviewers voted, and
+what would refute the decision. The decision itself is deterministic and
+reproducible; an LLM is optional and only *narrates* the trace — it never
+changes the outcome. The agent never signs, pays, or messages on the
+founder's behalf: a human always makes the final Yes / No / Later call.
+
+Why this matters for the agent ecosystem: as agents take on consequential
+actions, "the model said so" is not an acceptable audit trail. Why-Agent is a
+small, dependency-free reference implementation of the opposite pattern —
+explicit rules, sourced evidence, scored alternatives, reviewer quorum
+(2/3, defaulting to NO), and a stored precedent for every decision.
+
+Maintained by Team MENfigiTAL (primary maintainer: Maxim Dovedyuk-Morozov).
+Originally built for Open Agent Hackathon 2026, track 02 "The Agent That Can
+Explain Why", and kept as an open-source reference implementation.
 
 The founder's decision rules (P1–P12) are learned from his real answers. For every question with options, the agent returns an **action plus a transparent "why" trace**:
 
@@ -54,3 +71,16 @@ The rule set P1–P12 and the facts in the evidence file come from the team's ea
 
 ## Roadmap
 Live Zetaris evidence, H-MEM sleep-cycle consolidation of old decisions, H-MEM feedback from Yes/No answers, Nightshift model races as extra reviewers, and a Telegram bridge for Yes/No/Later.
+
+## Contributing
+
+Issues and pull requests are welcome. The core decision logic lives in
+`agent.py` (Python 3.9+, no dependencies); run `python3 test_agent.py`
+before submitting changes. Rule sets are data, not code — see
+`data/rules.json` for the format if you want to adapt Why-Agent to your own
+decision rules.
+
+## License
+
+MIT — see `LICENSE`. The `hmem/` component is adapted from the Meterless
+agentathon-starter template under Apache-2.0; see `NOTICE.md`.
