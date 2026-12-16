@@ -69,7 +69,7 @@ def chat(messages, max_tokens=220):
 def status():
     base, tok = _meterless_cfg()
     z = all(os.environ.get(k) for k in ('ZETARIS_REST_URL', 'ZETARIS_API_KEY', 'ZETARIS_ORG_ID'))
-    return {'evidence': 'zetaris' if z else 'local-json (Zetaris not configured)',
+    return {'evidence_configured': 'zetaris' if z else 'local-json',
             'llm': 'meterless' if tok else ('groq' if os.environ.get('GROQ_API_KEY') else 'none'), 'meterless_base': base}
 
 # ---------- decision memory: Meterless H-MEM engine (hmem/bridge.ts), fallback JSONL

@@ -6,7 +6,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 D = lambda f: os.path.join(HERE, 'data', f)
 RULES = json.load(open(D('rules.json'), encoding='utf-8'))
 import providers
-EVID, EVID_SRC = providers.load_evidence()
+_ev=None
+def evid():
+    global _ev
+    if _ev is None: _ev=providers.load_evidence()
+    return _ev
 MEM = D('memory.jsonl')
 WORD = re.compile(r'[a-z0-9\-]+')
 
@@ -22,8 +26,16 @@ def relevant_rules(q):
 
 def evidence_for(q, rules):
     t = toks(q) | {g for r, _ in rules for g in r['tags']}
-    sc = [(len(t & set(e['tags'])), e) for e in EVID]
+    sc = [(len(t & set(e['tags'])), e) for e in evid()[0]]
     return [e for s, e in sorted(sc, key=lambda x: -x[0]) if s >= 2][:4] or [e for s, e in sc if s][:2]
+
+HARD_WORDS=('sign','send','transfer','pay','delete','mint','publish','message as','withdraw')
+SAFE_WORDS=('prepare','draft','ask','propose','review','stay on free','only when it pays off','small share')
+def hard_blocked(opt, rules):
+    if not any(r[0].get('hard') for r in rules): return None
+    o=opt.lower()
+    if any(w in o for w in SAFE_WORDS) and not any(w in o for w in ('sign and','send the','delete it','mint it')): return None
+    return 'P7' if any(w in o for w in HARD_WORDS) else None
 
 def score_option(opt, rules):
     s, why, blocked = 0.0, [], None
@@ -35,7 +47,7 @@ def score_option(opt, rules):
                 s -= 2 if r.get('hard') else 1
                 why.append({'rule': r['id'], 'effect': '-2' if r.get('hard') else '-1', 'because': f'conflicts with "{a}"'})
                 if r.get('hard'): blocked = r['id']
-    return s, why, blocked
+    return s, why, blocked or hard_blocked(opt, rules)
 
 def similar_past(q, k=1):
     o = providers.hmem('recall', q)
@@ -70,6 +82,9 @@ def llm_note(q, card):
     return f'[{prov}] ' + txt if txt else '(LLM narration unavailable; deterministic trace is authoritative)'
 
 def decide(question, options, use_llm=False, remember=True):
+    if not isinstance(question,str) or not question.strip(): raise ValueError('question required')
+    if not isinstance(options,(list,tuple)) or len(options)<2 or any(not isinstance(o,str) or not o.strip() for o in options): raise ValueError('2+ non-empty string options required')
+    options=[o.strip() for o in options]
     rules = relevant_rules(question + ' ' + ' '.join(options))
     ev = evidence_for(question, rules)
     ranked = []
@@ -82,6 +97,9 @@ def decide(question, options, use_llm=False, remember=True):
     conf = round(min(0.95, 0.4 + 0.5 * max(0, best['score'] - (ranked[1]['score'] if len(ranked) > 1 else 0)) / tot + 0.05 * len(ev)), 2)
     if not rules: conf = 0.3
     votes = reviewers(best, ranked, ev, conf)
+    gap = best['score'] - (ranked[1]['score'] if len(ranked)>1 else 0)
+    if not rules or conf < 0.6 or gap <= 0:
+        votes=[dict(v, vote='reject', reason='fail closed: '+('no rule matched' if not rules else 'low confidence or tie')) if v['agent']!='Lawyer' or best['blocked'] else v for v in votes]
     ok = sum(v['vote'] == 'approve' for v in votes)
     status = 'ready for human yes' if ok >= 2 else 'no quorum -> default NO (silence = no)'
     if best['blocked']: action = f"PREPARE ONLY, ask founder: {best['option']}"
@@ -95,7 +113,7 @@ def decide(question, options, use_llm=False, remember=True):
                     'reviewers': votes,
                     'would_refute': [f"if '{e['fact'][:60]}' is no longer true ({e['source']})" for e in ev[:3]],
                     'past_similar': similar_past(question)},
-            'layers': dict(providers.status(), evidence_used=EVID_SRC, memory='meterless/hmem' if providers.hmem_ok() else 'local-jsonl'),
+            'layers': dict(providers.status(), evidence_used=evid()[1], memory='meterless/hmem' if providers.hmem_ok() else 'local-jsonl'),
             'human_in_loop': 'Agent never executes money moves, signatures or messages as the founder; it returns a card for Yes/No/Later.'}
     if use_llm: card['why']['narration'] = llm_note(question, card)
     if remember:
