@@ -23,8 +23,9 @@ Please do not open a public issue for an unpatched vulnerability.
   makes no network calls. Optional layers (LLM narration, evidence and
   memory providers in `providers.py`) are off unless configured with the
   operator's own API keys via environment variables. Never commit keys.
-- `server.py` is a local demo server. It binds to all interfaces for
-  convenience in demos; do not expose it to untrusted networks.
+- `server.py` is a local demo server. It binds `127.0.0.1` by default;
+  `--public` binds all interfaces for demos — do not expose it to
+  untrusted networks.
 - Decision memory is stored locally (`data/memory.jsonl`) or in the
   optional `hmem/` component. Treat stored questions and decisions as
   sensitive data.

@@ -136,10 +136,17 @@ def render(c):
 if __name__ == '__main__':
     a = sys.argv[1:]
     llm = '--llm' in a; a = [x for x in a if x != '--llm']
-    if not a or a[0] == '--demo':
-        for s in json.load(open(D('scenarios.json'), encoding='utf-8')):
-            print(render(decide(s['question'], s['options'], llm)))
-    elif a[0] == '--json':
-        print(json.dumps(decide(a[1], a[2].split('|'), llm), ensure_ascii=False, indent=1))
-    else:
-        print(render(decide(a[0], a[1].split('|'), llm)))
+    USAGE = ('usage: agent.py --demo | agent.py [--json] "question" "opt A|opt B" '
+             '[--llm]   (see examples/why_demo.py for the /why form)')
+    try:
+        if not a or a[0] == '--demo':
+            for s in json.load(open(D('scenarios.json'), encoding='utf-8')):
+                print(render(decide(s['question'], s['options'], llm)))
+        elif a[0] == '--json' and len(a) >= 3:
+            print(json.dumps(decide(a[1], a[2].split('|'), llm), ensure_ascii=False, indent=1))
+        elif len(a) >= 2 and not a[0].startswith('--'):
+            print(render(decide(a[0], a[1].split('|'), llm)))
+        else:
+            print(USAGE, file=sys.stderr); sys.exit(2)
+    except ValueError as e:
+        print(f'error: {e}\n{USAGE}', file=sys.stderr); sys.exit(2)

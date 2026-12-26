@@ -33,20 +33,48 @@ The decision itself is deterministic and auditable. An LLM is optional and only 
 
 ## Run (Python 3.9+, no dependencies)
 ```bash
-python3 agent.py --demo                       # 5 scripted scenarios (the last one recalls memory)
+python3 test_agent.py                          # 6 checks, no keys, no network
+# End-to-end demo: /why question | option | option -> card -> human signature.
+# Side-effect free and reproducible (same card every run, except the card id):
+WHY_NO_HMEM=1 python3 examples/why_demo.py \
+  "/why Should we pay for API credits now? | Pay now | Stay on free tier, pay only when it pays off" \
+  --sign later
+python3 agent.py --demo                        # 5 scripted scenarios; writes data/memory.jsonl
 python3 agent.py "Should we pay for X?" "Pay now|Use free tier, pay when it pays off"
 python3 agent.py --json "question" "opt A|opt B"   # machine-readable card
-python3 server.py 8765                         # web demo at http://localhost:8765
+python3 server.py 8765                         # web demo at http://127.0.0.1:8765
 GROQ_API_KEY=... python3 agent.py --demo --llm # optional narration via the Groq free tier
-python3 test_agent.py
 ```
+
+Expected output of the demo command above (trimmed):
+
+```
+ACTION: Stay on free tier, pay only when it pays off
+STATUS: ready for human yes | quorum 3/3 | confidence 0.95
+WHY - rules:
+  P11 Paid access by payoff: Free if available; small if it pays off; pay if it saves time. (matched: api, credits)
+ALTERNATIVES:
+  +2 Stay on free tier, pay only when it pays off
+  +0 Pay now  BLOCKED by P7
+REVIEWERS:
+  Treasurer: approve - stays free; spends only if it pays off
+  Lawyer: approve - no hard-rule conflict (P7 boundary respected)
+  Skeptic: approve - margin +2.0, confidence 0.95
+HUMAN SIGNATURE: LATER (card D-..., status: ready for human yes)
+```
+
+Notes for reproducibility: `agent.py --demo` and normal decisions append to
+`data/memory.jsonl` (and provider calls append receipts to
+`data/receipts.jsonl`); both files are git-ignored runtime state, and later
+cards may recall earlier ones as precedents. `examples/why_demo.py` avoids
+that. CI runs `test_agent.py` on Python 3.10 and 3.12.
 
 The Meterless H-MEM memory needs Node 20 one time: `cd hmem && npm install && npm run setup`. Without it, memory falls back to `data/memory.jsonl`.
 
 ## Sponsor tech
 | Sponsor | Where it is used | Status |
 |---|---|---|
-| **Meterless H-MEM engine** | Decision memory (`hmem/bridge.ts`, called from `providers.hmem()`). Each card is stored with `remember`. New questions `recall` precedents through H-MEM hybrid retrieval. The card's "Decided before" section shows the H-MEM memory id and its **trust-ledger audit** (create → read). | **Working**, zero keys, runs locally. Proof: `agent.py --demo`, scenario 5 recalls `mem-4`; receipts are in `data/receipts.jsonl` (`provider: meterless/hmem`). |
+| **Meterless H-MEM engine** | Decision memory (`hmem/bridge.ts`, called from `providers.hmem()`). Each card is stored with `remember`. New questions `recall` precedents through H-MEM hybrid retrieval. The card's "Decided before" section shows the H-MEM memory id and its **trust-ledger audit** (create → read). | **Working**, zero keys, runs locally. Proof (after the one-time H-MEM setup below): `agent.py --demo`, scenario 5 recalls `mem-4`; receipts are in `data/receipts.jsonl` (`provider: meterless/hmem`). Without that setup, memory falls back to `data/memory.jsonl` and the same scenario recalls a local precedent instead. |
 | Meterless Nightshift runtime | Optional LLM narration via `127.0.0.1:8088/v1`, model `meterless/auto` | Adapter ready. Nightshift is a desktop app (Windows/Mac/DGX); when it is not running, narration uses the Groq free tier. |
 | Zetaris | Evidence layer: REST query of the governed view `why_agent.evidence` (`data/zetaris_seed.sql`), env `ZETARIS_REST_URL`, `ZETARIS_API_KEY`, `ZETARIS_ORG_ID` | Adapter ready and the account is being registered. Until a token and Org ID are set, evidence comes from `data/evidence.json`. Every card states the layer it used. |
 
@@ -62,8 +90,11 @@ Every evidence, memory or LLM call writes a receipt (provider, op, latency) to `
 
 ## Files
 - `agent.py` — rule matching, evidence retrieval, option scoring, reviewers and quorum, confidence, memory
-- `server.py`, `web/index.html` — web demo
-- `data/rules.json` — rules P1–P12 in English (`rules_ru.json` holds the originals)
+- `providers.py` — optional evidence/memory/LLM adapters, each with a local fallback
+- `server.py`, `web/index.html` — web demo (binds `127.0.0.1` unless `--public`)
+- `examples/why_demo.py` — reproducible `/why … -> card -> human signature` demo
+- `CONTRACT.md` — interface contract; `SECURITY.md` — reporting and scope
+- `data/rules.json` — rules P1–P12 in English (the Russian originals are not in this repo)
 - `data/evidence.json`, `data/scenarios.json`, `data/memory.jsonl` (created at runtime)
 
 ## Pre-existing components (declared)
